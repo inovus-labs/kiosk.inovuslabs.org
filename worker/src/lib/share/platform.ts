@@ -41,6 +41,8 @@ export interface Cover {
 }
 
 const COVER_WIDTH = 1200;
+const COVER_ATTEMPTS = 3;
+const COVER_RETRY_MS = 1000;
 
 const segmenter = new Intl.Segmenter();
 export const graphemes = (s: string) => [...segmenter.segment(s)].map((g) => g.segment);
@@ -75,23 +77,40 @@ export function list(items: string[]): string[] {
 	return [...items.slice(0, -1).flatMap((item, i) => (i ? [", ", item] : [item])), " & ", items.at(-1)!];
 }
 
-export async function loadCover(
-	url: string | null | undefined,
-	{ accept = (type: string) => type.startsWith("image/"), maxBytes = Infinity } = {},
-): Promise<Cover | undefined> {
+interface CoverOptions {
+	accept?: (type: string) => boolean;
+	maxBytes?: number;
+}
+
+export async function loadCover(url: string | null | undefined, options: CoverOptions = {}): Promise<Cover | undefined> {
 	if (!url) return;
-	try {
-		const res = await fetch(url);
-		if (!res.ok || !res.body) return;
-		const type = res.headers.get("content-type")?.split(";")[0] ?? "";
-		const size = Number(res.headers.get("content-length"));
-		if (accept(type) && size > 0 && size <= maxBytes) return { bytes: await res.arrayBuffer(), type };
-		const output = await env.IMAGES.input(res.body)
-			.transform({ width: COVER_WIDTH, fit: "scale-down" })
-			.output({ format: "image/jpeg", quality: 80 });
-		const bytes = await output.response().arrayBuffer();
-		return bytes.byteLength <= maxBytes ? { bytes, type: "image/jpeg" } : undefined;
-	} catch (error) {
-		console.warn(`share: no cover from ${url}:`, error);
+	for (let attempt = 1; attempt <= COVER_ATTEMPTS; attempt++) {
+		try {
+			return await fetchCover(url, options);
+		} catch (error) {
+			console.warn(`share: cover attempt ${attempt}/${COVER_ATTEMPTS} failed for ${url}:`, error);
+			if (attempt < COVER_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, attempt * COVER_RETRY_MS));
+		}
 	}
+	console.error(`share: posting without a cover, gave up on ${url}`);
+}
+
+async function fetchCover(
+	url: string,
+	{ accept = (type) => type.startsWith("image/"), maxBytes = Infinity }: CoverOptions,
+): Promise<Cover> {
+	const res = await fetch(url);
+	if (!res.ok || !res.body) {
+		const details = ["cf-resized", "cf-ray"].map((name) => `${name}: ${res.headers.get(name)}`).join(", ");
+		throw new Error(`${res.status} (${details}) ${(await res.text()).slice(0, 200)}`);
+	}
+	const type = res.headers.get("content-type")?.split(";")[0] ?? "";
+	const size = Number(res.headers.get("content-length"));
+	if (accept(type) && size > 0 && size <= maxBytes) return { bytes: await res.arrayBuffer(), type };
+	const output = await env.IMAGES.input(res.body)
+		.transform({ width: COVER_WIDTH, fit: "scale-down" })
+		.output({ format: "image/jpeg", quality: 80 });
+	const bytes = await output.response().arrayBuffer();
+	if (bytes.byteLength > maxBytes) throw new Error(`still ${bytes.byteLength} bytes after resizing, over ${maxBytes}`);
+	return { bytes, type: "image/jpeg" };
 }
