@@ -180,7 +180,8 @@ export function commentary(post: GhostPost, people: Map<string, Person>, text = 
 	const names = (post.authors ?? []).map((author) => {
 		const vanity = linkedinVanity(author.linkedin);
 		const person = vanity && people.get(vanity);
-		return person ? `@[${escape(person.name)}](${person.urn})` : escape(author.name);
+		// Member IDs can contain `_`, which breaks the mention unless it's escaped too.
+		return person ? `@[${escape(person.name)}](${escape(person.urn)})` : escape(author.name);
 	});
 	const credit = list(names).join("");
 	const tags = hashtags(post, MAX_TAGS);
