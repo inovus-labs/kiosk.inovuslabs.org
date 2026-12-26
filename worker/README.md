@@ -52,9 +52,11 @@ The blog ([blog.inovuslabs.org](https://blog.inovuslabs.org)) runs Ghost on an I
 | `blog.inovuslabs.org/.well-known/nodeinfo*` | Same |
 | `inovuslabs.org/.well-known/webfinger*` | `302` to the blog's webfinger, required by Ghost's custom handle domain (`SOCIAL_WEB_DOMAIN`) |
 | `blog.inovuslabs.org/ghost/api/admin/oembed/*` | Ghost's link previews, passed through to Ghost, with a fallback for bookmark cards (below) |
-| `blog.inovuslabs.org/*` | Everything else on the blog, passed through to Ghost with Standard.site `<link>` tags added. See [Bluesky](#bluesky) |
+| `blog.inovuslabs.org/*` | Everything else on the blog, passed through to Ghost with Standard.site `<link>` tags added (see [Bluesky](#bluesky)) and share images made into JPEGs (below) |
 
 The blog's server has no IPv4, so Ghost can't fetch pages from IPv4-only sites such as github.com to make a bookmark card in the editor. When Ghost answers a bookmark request with `422` (it couldn't make the card), the worker fetches the page itself, reads the title, description, image, site name and icon from its `<head>`, and answers in Ghost's format ([`src/lib/bookmark-cards.ts`](src/lib/bookmark-cards.ts)). The card's image and icon are linked from the site, as Ghost does when it can't download them. Only signed-in staff reach the fallback: Ghost answers everyone else with `403`.
+
+On blog pages, the `og:image` and `twitter:image` tags for images on `blog-assets.inovuslabs.org` point at a Cloudflare transformation of the same file: a JPEG that fits in 1,200 × 1,200 px, with `og:image:width` and `og:image:height` changed to match ([`src/lib/blog-pages.ts`](src/lib/blog-pages.ts)). The assets' own resize rule sends link preview bots the original format, and a large PNG with an alpha channel reaches them unchanged; WhatsApp then shows no thumbnail. Unsplash images are asked for in the same size, as JPEG, since Ghost asks for 2,000 px. Images on other sites are left alone.
 
 Trailing slashes are stripped before proxying: browsers that opened Network before the proxy existed hold Ghost's year-long `301` that adds one, and the service redirects it away again.
 

@@ -1,7 +1,7 @@
 import handler, { createScheduledHandler, PluginBridge } from "@emdash-cms/cloudflare/worker";
 import { withEmDashRuntime } from "emdash/middleware";
 import { proxyActivityPub } from "./lib/activitypub";
-import { linkToPublication, PUBLICATION_WELL_KNOWN } from "./lib/blog-pages";
+import { PUBLICATION_WELL_KNOWN, rewriteBlogPage } from "./lib/blog-pages";
 import { bookmarkFallback, OEMBED_PATH } from "./lib/bookmark-cards";
 import { publicationUri } from "./lib/standard-site";
 
@@ -51,7 +51,7 @@ export default {
 			// The rest of the blog: if anything here throws, Cloudflare serves Ghost's page untouched.
 			ctx.passThroughOnException();
 			if (url.pathname === OEMBED_PATH) return bookmarkFallback(request);
-			return linkToPublication(request);
+			return rewriteBlogPage(request);
 		}
 		if (url.hostname === env.SOCIAL_WEB_DOMAIN) {
 			return Response.redirect(`https://${env.GHOST_BLOG_HOST}${url.pathname}${url.search}`, 302);
