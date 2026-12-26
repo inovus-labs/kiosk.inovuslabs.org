@@ -11,8 +11,7 @@
     { "pattern": "blog.inovuslabs.org/.well-known/nodeinfo*", "zone_name": "inovuslabs.org" },
     // Overrides the dashboard's Worker-less /ghost route for this path.
     { "pattern": "blog.inovuslabs.org/ghost/api/admin/oembed/*", "zone_name": "inovuslabs.org" },
-    // Blog assets, /ghost and /members have Worker-less routes in the dashboard.
-    { "pattern": "blog.inovuslabs.org/*", "zone_name": "inovuslabs.org" },
+    { "pattern": "blog.inovuslabs.org/.well-known/site.standard.publication*", "zone_name": "inovuslabs.org" },
     { "pattern": "inovuslabs.org/.well-known/webfinger*", "zone_name": "inovuslabs.org" },
   ],
   "d1_databases": [

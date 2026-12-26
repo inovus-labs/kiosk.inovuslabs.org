@@ -7,6 +7,7 @@ export const DID = "did:plc:2fftr5c2q5za7tbw5fmoowjt";
 export const PUBLICATION = "site.standard.publication";
 export const DOCUMENT = "site.standard.document";
 export const PUBLICATION_KEY = "3my4ce3q222ri";
+export const PUBLICATION_WELL_KNOWN = "/.well-known/site.standard.publication";
 
 export interface StrongRef {
 	uri: string;
@@ -16,7 +17,8 @@ export interface StrongRef {
 const S32 = "234567abcdefghijklmnopqrstuvwxyz";
 
 // Both collections use TID record keys. Making one from the post's publish date (and its path for the clock bits)
-// gives every post a fixed key, so blog pages can link to their record without asking the PDS.
+// gives every post a fixed key, so the blog can link to its record without asking the PDS. The blog's extras service
+// makes the same key (extras/standardsite in inovus-labs/blog.inovuslabs.org): change both or neither.
 export function tid(date: Date, seed = ""): string {
 	const clock = [...seed].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 1024, 0);
 	let value = ((BigInt(date.getTime()) * 1000n) << 10n) | BigInt(clock);

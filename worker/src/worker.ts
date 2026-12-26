@@ -1,9 +1,8 @@
 import handler, { createScheduledHandler, PluginBridge } from "@emdash-cms/cloudflare/worker";
 import { withEmDashRuntime } from "emdash/middleware";
 import { proxyActivityPub } from "./lib/activitypub";
-import { linkToDocument, PUBLICATION_WELL_KNOWN } from "./lib/blog-pages";
 import { bookmarkFallback, OEMBED_PATH } from "./lib/bookmark-cards";
-import { publicationUri } from "./lib/standard-site";
+import { PUBLICATION_WELL_KNOWN, publicationUri } from "./lib/standard-site";
 
 export { PluginBridge };
 
@@ -48,10 +47,10 @@ export default {
 			if (url.pathname === PUBLICATION_WELL_KNOWN) {
 				return new Response(publicationUri, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 			}
-			// The rest of the blog: if anything here throws, Cloudflare serves Ghost's page untouched.
+			// If anything here throws, Cloudflare serves Ghost's answer untouched.
 			ctx.passThroughOnException();
 			if (url.pathname === OEMBED_PATH) return bookmarkFallback(request);
-			return linkToDocument(request);
+			return fetch(request);
 		}
 		if (url.hostname === env.SOCIAL_WEB_DOMAIN) {
 			return Response.redirect(`https://${env.GHOST_BLOG_HOST}${url.pathname}${url.search}`, 302);
