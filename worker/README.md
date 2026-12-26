@@ -43,7 +43,7 @@ bun run dev                                  # admin at http://localhost:4321/_e
 
 ## Ghost social web
 
-The blog ([blog.inovuslabs.org](https://blog.inovuslabs.org)) runs as a single Ghost container on Koyeb. Ghost 6's social web (Network) needs a reverse proxy that sends its ActivityPub paths to a separate service — Ghost's own Docker setup does this with Caddy — so the worker takes that role through zone routes in [`wrangler.jsonc`](wrangler.jsonc):
+The blog ([blog.inovuslabs.org](https://blog.inovuslabs.org)) runs Ghost on an IPv6-only server, reached through a Cloudflare Tunnel. Ghost 6's social web (Network) needs a reverse proxy that sends its ActivityPub paths to a separate service — Ghost's own Docker setup does this with Caddy — so the worker takes that role through zone routes in [`wrangler.jsonc`](wrangler.jsonc):
 
 | Route | Handling |
 |---|---|
