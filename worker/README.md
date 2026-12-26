@@ -52,11 +52,9 @@ The blog ([blog.inovuslabs.org](https://blog.inovuslabs.org)) runs Ghost on an I
 | `blog.inovuslabs.org/.well-known/nodeinfo*` | Same |
 | `inovuslabs.org/.well-known/webfinger*` | `302` to the blog's webfinger, required by Ghost's custom handle domain (`SOCIAL_WEB_DOMAIN`) |
 | `blog.inovuslabs.org/ghost/api/admin/oembed/*` | Ghost's link previews, passed through to Ghost, with a fallback for bookmark cards (below) |
-| `blog.inovuslabs.org/*` | Everything else on the blog, passed through to Ghost with Standard.site `<link>` tags added (see [Bluesky](#bluesky)) and share images made into JPEGs (below) |
+| `blog.inovuslabs.org/*` | Everything else on the blog, passed through to Ghost with each post's Standard.site document `<link>` added. See [Bluesky](#bluesky) |
 
 The blog's server has no IPv4, so Ghost can't fetch pages from IPv4-only sites such as github.com to make a bookmark card in the editor. When Ghost answers a bookmark request with `422` (it couldn't make the card), the worker fetches the page itself, reads the title, description, image, site name and icon from its `<head>`, and answers in Ghost's format ([`src/lib/bookmark-cards.ts`](src/lib/bookmark-cards.ts)). The card's image and icon are linked from the site, as Ghost does when it can't download them. Only signed-in staff reach the fallback: Ghost answers everyone else with `403`.
-
-On blog pages, the `og:image` and `twitter:image` tags for images on `blog-assets.inovuslabs.org` point at a Cloudflare transformation of the same file: a JPEG that fits in 1,200 × 1,200 px, with `og:image:width` and `og:image:height` changed to match ([`src/lib/blog-pages.ts`](src/lib/blog-pages.ts)). The assets' own resize rule sends link preview bots the original format, and a large PNG with an alpha channel reaches them unchanged; WhatsApp then shows no thumbnail. Unsplash images are asked for in the same size, as JPEG, since Ghost asks for 2,000 px. Images on other sites are left alone.
 
 Trailing slashes are stripped before proxying: browsers that opened Network before the proxy existed hold Ghost's year-long `301` that adds one, and the service redirects it away again.
 
@@ -127,7 +125,7 @@ flowchart TD
     PDS --> BS
     W -->|Cover, then post| LI
     LI --> LP
-    V <-->|Blog pages, with link tags| W
+    V <-->|Blog pages, with document links| W
 
     classDef user     fill:#DBEAFE,stroke:#3B82F6,color:#1E3A8A;
     classDef source   fill:#FEF3C7,stroke:#F59E0B,color:#78350F;
@@ -144,7 +142,7 @@ flowchart TD
 2. asks Gemma 4 for a one- or two-sentence description of the article;
 3. posts the description, the author credit (an @mention when the author's Ghost profile has a Bluesky handle) and hashtags from the public tags, with a link card that points at the document and the blog's `site.standard.publication` record. Bluesky shows it as a publication card with the cover, reading time and **View publication**.
 
-Bluesky trusts the publication because the blog itself points at the records: the worker serves `/.well-known/site.standard.publication`, and adds `<link rel="site.standard.publication">` to every blog page and `<link rel="site.standard.document">` to each post page as Ghost's HTML passes through ([`src/lib/blog-pages.ts`](src/lib/blog-pages.ts)). Document record keys come from each post's publish date and path, so the tags need no lookup. Blog assets (`/assets`, `/public`, `/content`), `/ghost` and `/members` have Worker-less routes in the Cloudflare dashboard, so they go straight to Ghost, apart from the link previews above.
+Bluesky trusts the publication because the blog itself points at the records: the worker serves `/.well-known/site.standard.publication` and adds `<link rel="site.standard.document">` to each post page as Ghost's HTML passes through ([`src/lib/blog-pages.ts`](src/lib/blog-pages.ts)). `<link rel="site.standard.publication">` is in Ghost's site-wide code injection (Settings → Code injection → Site header). Document record keys come from each post's publish date and path, so the tags need no lookup. Blog assets (`/assets`, `/public`, `/content`), `/ghost` and `/members` have Worker-less routes in the Cloudflare dashboard, so they go straight to Ghost, apart from the link previews above.
 
 
 `BLUESKY_HANDLE` names the account, and the `BLUESKY` KV namespace holds its login session. The worker reaches the PDS through a service binding (`PDS`) and shrinks large covers to Bluesky's 1 MB limit with the `IMAGES` binding.
