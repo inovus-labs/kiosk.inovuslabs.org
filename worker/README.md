@@ -1,14 +1,14 @@
-# Kiosk Worker — EmDash CMS, Ghost social web, Bluesky, LinkedIn + Blog RSS → Discord
+# Kiosk Worker — EmDash CMS, Ghost social web, Bluesky, LinkedIn, Discord + Blog RSS → Discord
 
 This directory is an [EmDash](https://emdashcms.com/) site (Astro, server-rendered) deployed to a Cloudflare Worker at **[kiosk-cms.inovuslabs.org](https://kiosk-cms.inovuslabs.org)**, backed by **D1** (`kiosk-db`), a private **R2** bucket (`kiosk-media`), and a **KV** namespace (`kiosk-sessions`) for admin sessions, all in the Inovus Labs IEDC Cloudflare account and pinned by ID in [`wrangler.jsonc`](wrangler.jsonc). It's part of the [kiosk display](../README.md) and serves seven purposes:
 
 1. **EmDash admin** at `/_emdash/admin` — lab members sign in with a passkey and manage slides in two collections under the **Slides** folder: **Image slides** (a poster) and **Text slides** (headline, body, theme), so each form only shows its own fields. Drafts, revisions, scheduled publishing, and the media library are built in. Leave **Expires at** empty to keep a slide up indefinitely; a lower **Pinned order** shows first (empty = newest first); an empty **Theme** renders as Midnight.
 2. **Slide feed** at `/api/slides.json` — the live slides, already filtered and ordered, read by the GitHub Actions build.
-3. **Ghost webhook** at `https://kiosk-cms.inovuslabs.org/api/webhook/ghost?token=…` — receives Ghost custom-integration webhooks, fires `repository_dispatch` at this repo, and shares newly published posts on Bluesky and LinkedIn.
+3. **Ghost webhook** at `https://kiosk-cms.inovuslabs.org/api/webhook/ghost?token=…` — receives Ghost custom-integration webhooks, fires `repository_dispatch` at this repo, and shares newly published posts on Bluesky, LinkedIn and Discord.
 4. **Kiosk plugin** ([`src/plugins/kiosk.ts`](src/plugins/kiosk.ts)) — fires `cms-publish` on slide publish, unpublish, and trash, and unpublishes slides whose `expires_at` has passed. A one-minute Cron Trigger drives both EmDash's scheduled publishing and the expiry sweep, so scheduled and expiring slides reach the kiosk within a minute plus build time.
 5. **Ghost social web proxy** ([`src/lib/activitypub.ts`](src/lib/activitypub.ts)) — Cloudflare routes send the blog's ActivityPub paths to Ghost's hosted ActivityPub service. See [Ghost social web](#ghost-social-web).
 6. **Blog RSS → Discord** ([`src/plugins/feeds/`](src/plugins/feeds/)) — posts new posts from public blogs we follow by RSS/Atom to a Discord channel. See [Blog RSS → Discord](#blog-rss--discord).
-7. **Sharing new posts** ([`src/lib/share/`](src/lib/share/)) — posts each new blog post to Bluesky as [@inovuslabs.org](https://bsky.app/profile/inovuslabs.org) and to the Inovus Labs LinkedIn page, and makes the blog a Standard.site publication. See [Sharing new posts](#sharing-new-posts).
+7. **Sharing new posts** ([`src/lib/share/`](src/lib/share/)) — posts each new blog post to Bluesky as [@inovuslabs.org](https://bsky.app/profile/inovuslabs.org) to the Inovus Labs LinkedIn page and to a Discord channel, and makes the blog a Standard.site publication. See [Sharing new posts](#sharing-new-posts).
 
 The content model lives in [`seed/seed.json`](seed/seed.json) and is applied on first boot; there are no migration files to maintain. To change it on a live site, see [Evolving a deployed site](https://docs.emdashcms.com/deployment/schema-evolution/).
 
@@ -21,7 +21,7 @@ bunx emdash secrets generate --write .env   # once; also add WEBHOOK_SECRET, GH_
 bun run dev                                  # admin at http://localhost:4321/_emdash/admin
 ```
 
-> Publishing a slide locally fires a real `repository_dispatch` if `.env` holds a valid `GH_TOKEN`. Use a dummy token unless you want a real rebuild. Likewise, keep `BLUESKY_APP_PASSWORD` empty in `.env`, or a local Ghost webhook posts to Bluesky.
+> Publishing a slide locally fires a real `repository_dispatch` if `.env` holds a valid `GH_TOKEN`. Use a dummy token unless you want a real rebuild. Likewise, keep `BLUESKY_APP_PASSWORD` empty in `.env`, or a local Ghost webhook posts to Bluesky, and `DISCORD_WEBHOOK_URL` empty, or it posts to Discord.
 
 **Deploy** is automated via **Cloudflare Workers Builds** — pushing to `master` triggers a build that ships the worker. EmDash applies its database migrations and the seed on the first request after a deploy. Open `/_emdash/admin` afterwards to run the setup wizard and register the first admin passkey. Invite other lab members from **Users → Invite** (copy the invite link — no email provider is configured). Configured at the worker level in the Cloudflare dashboard:
 
@@ -40,6 +40,7 @@ bun run dev                                  # admin at http://localhost:4321/_e
 | `GH_TOKEN` | GitHub fine-grained PAT scoped to this repo with `Contents: write` |
 | `BLUESKY_APP_PASSWORD` | App password `blog-autopost` for @inovuslabs.org, made with `pnpm pds app-password create` in the [PDS repo](https://github.com/inovus-labs/pds.inovuslabs.org) |
 | `LINKEDIN_CLIENT_SECRET` | Client secret of the LinkedIn app |
+| `DISCORD_WEBHOOK_URL` | Webhook of the Discord channel that new blog posts are announced in |
 
 ## Ghost social web
 
@@ -92,12 +93,12 @@ New posts reach them automatically.
 
 ## Sharing new posts
 
-When Ghost first publishes a public post, the webhook answers Ghost and then, in the background, shares it on each platform in [`src/lib/share/`](src/lib/share/): [Bluesky](#bluesky) and [LinkedIn](#linkedin). Each platform builds its own post, with its own AI-written text, and publishes it ([`platform.ts`](src/lib/share/platform.ts)); [`index.ts`](src/lib/share/index.ts) runs them independently, so one failing doesn't hold up the other. For a platform with id `name`:
+When Ghost first publishes a public post, the webhook answers Ghost and then, in the background, shares it on each platform in [`src/lib/share/`](src/lib/share/): [Bluesky](#bluesky), [LinkedIn](#linkedin) and [Discord](#discord). Each platform builds its own post and publishes it ([`platform.ts`](src/lib/share/platform.ts)); [`index.ts`](src/lib/share/index.ts) runs them independently, so one failing doesn't hold up the others. For a platform with id `name`:
 
 - its KV namespace, bound as `NAME`, keeps `post:<Ghost id>` → the shared post's address, plus the platform's own login. Each Ghost post is shared once: republishing doesn't post again, and unpublishing and edits don't change the shared post.
 - `NAME_DRY_RUN` set to `"true"` logs the post it would make instead of posting.
 
-The text comes from Gemma 4 on Workers AI ([`ai.ts`](src/lib/share/ai.ts)), with a prompt per platform that keeps to what the article says; if the model fails, the post goes out without it. Failures are only logged.
+The Bluesky and LinkedIn text comes from Gemma 4 on Workers AI ([`ai.ts`](src/lib/share/ai.ts)), with a prompt per platform that keeps to what the article says; if the model fails, the post goes out without it. Failures are only logged.
 
 Covers on `blog-assets.inovuslabs.org` are read straight from the `inovus-blogs` bucket (`BLOG_ASSETS`): the zone's resize rules answer the worker's own requests to that host with a 404.
 
@@ -110,7 +111,7 @@ flowchart TD
     %% ── Worker ──────────────────────────────────
     W[Cloudflare Worker]:::cf
     AI[Workers AI<br/>Gemma 4]:::cf
-    KV[(BLUESKY · LINKEDIN KV<br/>shared posts · logins)]:::cf
+    KV[(BLUESKY · LINKEDIN · DISCORD KV<br/>shared posts · logins)]:::cf
 
     %% ── Bluesky ─────────────────────────────────
     PDS["pds.inovuslabs.org<br/>@inovuslabs.org"]:::bsky
@@ -120,6 +121,9 @@ flowchart TD
     LI[LinkedIn API]:::linkedin
     LP[Inovus Labs<br/>company page]:::linkedin
 
+    %% ── Discord ─────────────────────────────────
+    DC[Discord channel<br/>webhook]:::discord
+
     G -->|post.published webhook| W
     W -->|Text for each platform| AI
     W <--> KV
@@ -127,6 +131,7 @@ flowchart TD
     PDS --> BS
     W -->|Cover, then post| LI
     LI --> LP
+    W -->|Embed| DC
     V -->|Publication record| W
 
     classDef user     fill:#DBEAFE,stroke:#3B82F6,color:#1E3A8A;
@@ -134,6 +139,7 @@ flowchart TD
     classDef cf       fill:#FFE4CC,stroke:#F38020,color:#7C2D12;
     classDef bsky     fill:#E0F2FE,stroke:#0085FF,color:#0C4A6E;
     classDef linkedin fill:#E8F1FB,stroke:#0A66C2,color:#004182;
+    classDef discord  fill:#5865F2,stroke:#4752C4,color:#FFFFFF;
 ```
 
 ### Bluesky
@@ -160,6 +166,12 @@ Posts go to the [Inovus Labs](https://www.linkedin.com/company/inovuslabs) compa
 Authors whose Ghost profile has a LinkedIn profile are @mentioned, under the name LinkedIn has for them, since a mention only links when the text matches that name. LinkedIn only finds members who follow the page, and only with the restricted `r_organization_followers` permission; anyone it can't find is credited by name.
 
 The worker posts with a page admin's OAuth token, kept under `token` in the `LINKEDIN` KV namespace and renewed with its refresh token, which lasts a year from connecting.
+
+### Discord
+
+Each new post is announced in the channel of `DISCORD_WEBHOOK_URL` as an embed with its title and link, excerpt, cover and authors ([`src/lib/share/discord.ts`](src/lib/share/discord.ts)). The message uses the webhook's own name and avatar, set in Discord. The `DISCORD` KV namespace keeps the message id of each announced post.
+
+The worker does this because Ghost can't: its Slack integration, which also works with Discord, needs IPv4 to reach `discord.com`, and the blog's server only has IPv6.
 
 ## Blog RSS → Discord
 

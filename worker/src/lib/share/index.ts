@@ -1,9 +1,10 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { bluesky } from "./bluesky";
+import { discord } from "./discord";
 import { linkedin } from "./linkedin";
 import type { GhostPost, Platform } from "./platform";
 
-const PLATFORMS: Platform<any>[] = [bluesky, linkedin];
+const PLATFORMS: Platform<any>[] = [bluesky, linkedin, discord];
 
 export function sharePost(post: GhostPost) {
 	for (const platform of PLATFORMS) {
