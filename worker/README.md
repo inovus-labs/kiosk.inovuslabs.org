@@ -99,6 +99,8 @@ When Ghost first publishes a public post, the webhook answers Ghost and then, in
 
 The text comes from Gemma 4 on Workers AI ([`ai.ts`](src/lib/share/ai.ts)), with a prompt per platform that keeps to what the article says; if the model fails, the post goes out without it. Failures are only logged.
 
+Covers on `blog-assets.inovuslabs.org` are read straight from the `inovus-blogs` bucket (`BLOG_ASSETS`): the zone's resize rules answer the worker's own requests to that host with a 404.
+
 ```mermaid
 flowchart TD
     %% ── Sources ─────────────────────────────────

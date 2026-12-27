@@ -16,7 +16,10 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "kiosk-db", "database_id": "2d0cac8b-b502-4457-a838-decaa66d731e" },
   ],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kiosk-media" }],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "kiosk-media" },
+    { "binding": "BLOG_ASSETS", "bucket_name": "inovus-blogs" },
+  ],
   "kv_namespaces": [
     { "binding": "SESSION", "id": "2ce342b1c4594c95b83ad9b688977343" },
     { "binding": "BLUESKY", "id": "3119483a09634a5695ba0c643563f778" },

@@ -40,6 +40,7 @@ export interface Cover {
 	type: string;
 }
 
+const ASSETS_HOST = "blog-assets.inovuslabs.org";
 const COVER_WIDTH = 1200;
 const COVER_ATTEMPTS = 3;
 const COVER_RETRY_MS = 1000;
@@ -88,7 +89,7 @@ export async function loadCover(url: string | null | undefined, options: CoverOp
 		try {
 			return await fetchCover(url, options);
 		} catch (error) {
-			console.warn(`share: cover attempt ${attempt}/${COVER_ATTEMPTS} failed for ${url}:`, error);
+			console.warn(`share: cover attempt ${attempt}/${COVER_ATTEMPTS} failed for ${url}: ${error}`);
 			if (attempt < COVER_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, attempt * COVER_RETRY_MS));
 		}
 	}
@@ -99,18 +100,29 @@ async function fetchCover(
 	url: string,
 	{ accept = (type) => type.startsWith("image/"), maxBytes = Infinity }: CoverOptions,
 ): Promise<Cover> {
-	const res = await fetch(url);
-	if (!res.ok || !res.body) {
-		const details = ["cf-resized", "cf-ray"].map((name) => `${name}: ${res.headers.get(name)}`).join(", ");
-		throw new Error(`${res.status} (${details}) ${(await res.text()).slice(0, 200)}`);
-	}
-	const type = res.headers.get("content-type")?.split(";")[0] ?? "";
-	const size = Number(res.headers.get("content-length"));
-	if (accept(type) && size > 0 && size <= maxBytes) return { bytes: await res.arrayBuffer(), type };
-	const output = await env.IMAGES.input(res.body)
+	const { body, type, size } = await openImage(url);
+	if (accept(type) && size > 0 && size <= maxBytes) return { bytes: await new Response(body).arrayBuffer(), type };
+	const output = await env.IMAGES.input(body)
 		.transform({ width: COVER_WIDTH, fit: "scale-down" })
 		.output({ format: "image/jpeg", quality: 80 });
 	const bytes = await output.response().arrayBuffer();
 	if (bytes.byteLength > maxBytes) throw new Error(`still ${bytes.byteLength} bytes after resizing, over ${maxBytes}`);
 	return { bytes, type: "image/jpeg" };
+}
+
+async function openImage(url: string): Promise<{ body: ReadableStream; type: string; size: number }> {
+	const { hostname, pathname } = new URL(url);
+	// The zone's resize rules answer this Worker's own fetches to this host with a 404.
+	if (hostname === ASSETS_HOST) {
+		const object = await env.BLOG_ASSETS.get(decodeURIComponent(pathname.slice(1)));
+		if (!object) throw new Error("not in the blog's bucket");
+		return { body: object.body, type: object.httpMetadata?.contentType ?? "", size: object.size };
+	}
+	const res = await fetch(url);
+	if (!res.ok || !res.body) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
+	return {
+		body: res.body,
+		type: res.headers.get("content-type")?.split(";")[0] ?? "",
+		size: Number(res.headers.get("content-length")),
+	};
 }
