@@ -42,6 +42,8 @@
     "GHOST_BLOG_HOST": "blog.inovuslabs.org",
     "ACTIVITYPUB_TARGET": "https://ap.ghost.org",
     "SOCIAL_WEB_DOMAIN": "inovuslabs.org",
+    "MAILGUN_API": "https://api.mailgun.net",
+    "MAILGUN_DOMAIN": "blogs.inovuslabs.org",
     "BLUESKY_HANDLE": "inovuslabs.org",
     "BLUESKY_DRY_RUN": "false",
     "LINKEDIN_CLIENT_ID": "77j9go7xh8azxg",

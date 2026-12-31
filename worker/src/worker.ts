@@ -2,6 +2,7 @@ import handler, { createScheduledHandler, PluginBridge } from "@emdash-cms/cloud
 import { withEmDashRuntime } from "emdash/middleware";
 import { proxyActivityPub } from "./lib/activitypub";
 import { bookmarkFallback, OEMBED_PATH } from "./lib/bookmark-cards";
+import { MAILGUN_PREFIX, proxyMailgun } from "./lib/mailgun";
 import { PUBLICATION_WELL_KNOWN, publicationUri } from "./lib/standard-site";
 
 export { PluginBridge };
@@ -54,6 +55,9 @@ export default {
 		}
 		if (url.hostname === env.SOCIAL_WEB_DOMAIN) {
 			return Response.redirect(`https://${env.GHOST_BLOG_HOST}${url.pathname}${url.search}`, 302);
+		}
+		if (url.pathname.startsWith(MAILGUN_PREFIX)) {
+			return proxyMailgun(request, env.MAILGUN_API, env.MAILGUN_DOMAIN);
 		}
 		return handler.fetch!(request, env, ctx);
 	},

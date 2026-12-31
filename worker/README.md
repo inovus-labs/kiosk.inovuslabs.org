@@ -1,6 +1,6 @@
 # Kiosk Worker — EmDash CMS, Ghost social web, Bluesky, LinkedIn, Discord + Blog RSS → Discord
 
-This directory is an [EmDash](https://emdashcms.com/) site (Astro, server-rendered) deployed to a Cloudflare Worker at **[kiosk-cms.inovuslabs.org](https://kiosk-cms.inovuslabs.org)**, backed by **D1** (`kiosk-db`), a private **R2** bucket (`kiosk-media`), and a **KV** namespace (`kiosk-sessions`) for admin sessions, all in the Inovus Labs IEDC Cloudflare account and pinned by ID in [`wrangler.jsonc`](wrangler.jsonc). It's part of the [kiosk display](../README.md) and serves seven purposes:
+This directory is an [EmDash](https://emdashcms.com/) site (Astro, server-rendered) deployed to a Cloudflare Worker at **[kiosk-cms.inovuslabs.org](https://kiosk-cms.inovuslabs.org)**, backed by **D1** (`kiosk-db`), a private **R2** bucket (`kiosk-media`), and a **KV** namespace (`kiosk-sessions`) for admin sessions, all in the Inovus Labs IEDC Cloudflare account and pinned by ID in [`wrangler.jsonc`](wrangler.jsonc). It's part of the [kiosk display](../README.md) and serves eight purposes:
 
 1. **EmDash admin** at `/_emdash/admin` — lab members sign in with a passkey and manage slides in two collections under the **Slides** folder: **Image slides** (a poster) and **Text slides** (headline, body, theme), so each form only shows its own fields. Drafts, revisions, scheduled publishing, and the media library are built in. Leave **Expires at** empty to keep a slide up indefinitely; a lower **Pinned order** shows first (empty = newest first); an empty **Theme** renders as Midnight.
 2. **Slide feed** at `/api/slides.json` — the live slides, already filtered and ordered, read by the GitHub Actions build.
@@ -9,6 +9,7 @@ This directory is an [EmDash](https://emdashcms.com/) site (Astro, server-render
 5. **Ghost social web proxy** ([`src/lib/activitypub.ts`](src/lib/activitypub.ts)) — Cloudflare routes send the blog's ActivityPub paths to Ghost's hosted ActivityPub service. See [Ghost social web](#ghost-social-web).
 6. **Blog RSS → Discord** ([`src/plugins/feeds/`](src/plugins/feeds/)) — posts new posts from public blogs we follow by RSS/Atom to a Discord channel. See [Blog RSS → Discord](#blog-rss--discord).
 7. **Sharing new posts** ([`src/lib/share/`](src/lib/share/)) — posts each new blog post to Bluesky as [@inovuslabs.org](https://bsky.app/profile/inovuslabs.org) to the Inovus Labs LinkedIn page and to a Discord channel, and makes the blog a Standard.site publication. See [Sharing new posts](#sharing-new-posts).
+8. **Mailgun proxy** ([`src/lib/mailgun.ts`](src/lib/mailgun.ts)) — passes the blog's newsletter requests to Mailgun. See [Newsletters](#newsletters).
 
 The content model lives in [`seed/seed.json`](seed/seed.json) and is applied on first boot; there are no migration files to maintain. To change it on a live site, see [Evolving a deployed site](https://docs.emdashcms.com/deployment/schema-evolution/).
 
@@ -90,6 +91,18 @@ flowchart TD
 | LinkedIn | The [Inovus Labs](https://www.linkedin.com/company/inovuslabs) page, posted by the worker. See [LinkedIn](#linkedin) |
 
 New posts reach them automatically.
+
+## Newsletters
+
+Ghost sends newsletters through Mailgun's API, which has no IPv6 address, so the blog's server can't reach it. Ghost calls `https://kiosk-cms.inovuslabs.org/v3/…` instead, and the worker passes the request to `MAILGUN_API` unchanged. Mailgun checks the API key, which only Ghost holds: the worker neither stores nor logs it.
+
+Only the requests Ghost makes are let through, and only for `MAILGUN_DOMAIN`. Everything else under `/v3/` gets a `404`:
+
+| Request | Used for |
+|---|---|
+| `POST /v3/<domain>/messages` | Sending |
+| `GET /v3/<domain>/events` | Deliveries, opens, bounces and complaints |
+| `DELETE /v3/<domain>/{bounces,complaints,unsubscribes}/<address>` | Letting a blocked address get email again |
 
 ## Sharing new posts
 
